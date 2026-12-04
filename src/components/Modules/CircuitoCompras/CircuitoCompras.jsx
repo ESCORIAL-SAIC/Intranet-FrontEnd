@@ -398,19 +398,10 @@ function CircuitoCompras() {
     const nombresVistas = Object.keys(misVistas.vistas).sort((a, b) => a.localeCompare(b, 'es'));
 
     return (
-        <div className="cc-circuito">
-            <div className="cc-hdr">
-                <div className="seccion cc-seccion">
-                    <i className="material-symbols-outlined seccion-icon">card_travel</i>
-                    <p className="seccion-titulo">CIRCUITO COMPRAS</p>
-                </div>
-                {alcance && <span className="cc-chip" title="Qué solicitudes podés ver (permisos del ERP)">{alcance}</span>}
-                <span className="cc-espacio" />
-                {act && (
-                    <span className={`cc-actualizado${act.viejo ? ' cc-viejo' : ''}`} title={proxima ? `Próxima actualización automática: ${proxima}` : ''}>
-                        Actualizado <b>{act.cuando}</b> ({act.hace})
-                    </span>
-                )}
+        <div className="container cc-circuito">
+            <div className="seccion">
+                <i className="material-symbols-outlined seccion-icon">card_travel</i>
+                <p className="seccion-titulo">CIRCUITO COMPRAS</p>
             </div>
 
             <div className="cc-toolbar">
@@ -479,7 +470,13 @@ function CircuitoCompras() {
                 <span>{contador}</span>
                 <span className="cc-espacio" />
                 <span className="cc-aviso">{aviso}</span>
-                {actualizado && <span>Datos del ERP: {fmtHora(actualizado.iso)}</span>}
+                {alcance && <span className="cc-chip" title="Qué solicitudes podés ver (permisos del ERP)">{alcance}</span>}
+                {act && (
+                    <span className={`cc-actualizado${act.viejo ? ' cc-viejo' : ''}`}
+                        title={`Datos del ERP: ${fmtHora(actualizado.iso)}${proxima ? ` · próxima actualización automática: ${proxima}` : ''}`}>
+                        Actualizado <b>{act.cuando}</b> ({act.hace})
+                    </span>
+                )}
                 <span className="cc-leyenda"><i className="cc-ley-urgente" /> urgente <i className="cc-ley-vencida" /> necesidad vencida sin recepción</span>
             </div>
         </div>
