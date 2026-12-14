@@ -60,6 +60,7 @@ function App() {
           <Route path="/carga-comunicaciones" element={<div className='m-container'><MenuBar/><CargaComunicaciones/></div>}></Route>
           <Route path="/carga-objetivos-ger" element={<div className='m-container'><MenuBar/><CargaObjetivosGer/></div>}></Route>
           <Route path="/evaluacion-desempenio/:id/:usuario" element={<div className='m-container'><MenuBar/><Evaluacion/></div>}></Route>
+          <Route path="/editar-evaluacion-desempenio/:registro" element={<div className='m-container'><MenuBar/><Evaluacion/></div>}></Route>
           <Route path="/evaluaciones-desempenio" element={<div className='m-container'><MenuBar/><EvaluacionesDesempenio/></div>}></Route>
           <Route path="/respuestas-evaluacion-desempenio/:id" element={<div className='m-container'><MenuBar/><RespuestasEvaluacion/></div>}></Route>
           <Route path="/indicadores-globales" element={<div className='m-container'><MenuBar/><IndicadoresGlobales/></div>}></Route>

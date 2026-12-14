@@ -460,3 +460,17 @@
     visibility: hidden;
     max-height: 0;
 }
+/* Edición de evaluación (solo Sistemas, hasta fin de ciclo) */
+.ev-editar-evaluacion{
+    display: flex;
+    gap: 1vw;
+    text-decoration: none;
+    color: #ffffff;
+    background-color: var(--main-esco-color);
+    font-weight: 700;
+    align-items: center;
+    width: fit-content;
+    padding: 0.6vh 1.2vw;
+    border-radius: 30px;
+    margin: 2vh 0;
+}

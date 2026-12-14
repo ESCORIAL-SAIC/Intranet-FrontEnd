@@ -1,22 +1,44 @@
 import { useNavigate } from "react-router-dom";
-import Frame from "../../Varios/Frame";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { useParams } from "react-router-dom"; 
+import { useParams } from "react-router-dom";
 import Pregunta from "./Pregunta";
 import './Evaluacion.css';
 
+// datetime-local necesita "YYYY-MM-DDTHH:mm" en hora local
+const aFechaHoraLocal = (valor) => {
+    if (!valor) return '';
+    const fecha = new Date(valor);
+    if (isNaN(fecha)) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}T${pad(fecha.getHours())}:${pad(fecha.getMinutes())}`;
+}
+
+// Modo carga: /evaluacion-desempenio/:id/:usuario
+// Modo edición (solo Sistemas, hasta fin de ciclo): /editar-evaluacion-desempenio/:registro
 function Evaluacion(){
 
-    const [cuestionarios, setCuestionarios] = useState([])
+    let navigate = useNavigate()
+    let { id, usuario, registro } = useParams();
+    const modoEdicion = !!registro;
+
+    const [preguntas, setPreguntas] = useState([])
     const [info, setInfo] = useState({})
     const [autoEval, setAutoEval] = useState(false)
-    let navigate = useNavigate()
-    let { id, usuario } = useParams();
- 
+    const [usuarioEvaluar, setUsuarioEvaluar] = useState(usuario || '')
+    const [fechaFin, setFechaFin] = useState(null)
+    const [respuestas, setRespuestas] = useState({})      // { [preguntaId]: respuestaId }
+    const [observaciones, setObservaciones] = useState({}) // { [preguntaId]: texto }
+    const [feedbackFecha, setFeedbackFecha] = useState('')
+    const [faltantes, setFaltantes] = useState([])         // ids de preguntas sin nivel
+    const [errorFecha, setErrorFecha] = useState(false)
+    const [mensajeError, setMensajeError] = useState('')
+    const [errorCarga, setErrorCarga] = useState('')
+    const [enviando, setEnviando] = useState(false)
+    const [enviada, setEnviada] = useState(false)
+
     const mostrarPregunta = (event) => {
         setInfo(event);
-        console.log(event);
     }
 
     const getCuestionarios = async () => {
@@ -30,77 +52,129 @@ function Evaluacion(){
                 }
             })
             const jsonData = await response.json();
-            setCuestionarios(jsonData); 
-            setAutoEval(jsonData[0].autoevaluacion);
+            setPreguntas(jsonData[0] ? jsonData[0].preguntas : []);
+            setAutoEval(jsonData[0] ? jsonData[0].autoevaluacion : false);
         } catch (err) {
             console.log(err.message)
         }
     }
 
-    const enviarFormulario = async () => {
-        let json = {
-            'feedbackFecha': '',
-            'respuestas': []
-        }
-        let respuestas = []
+    const getEvaluacionEdicion = async () => {
         try {
-            let preguntas = document.getElementsByClassName("pregunta")
-            //let feedback = document.getElementById("feedback-texto")
-            let feedbackFecha = document.getElementById("feedback-fecha")
-            let preguntaId = ""
-            let respuestaId = ""
-            let feedbackRes = ""
-
-            if(!autoEval){
-                if(feedbackFecha == null || feedbackFecha.value == ''){
-                    return false;
-                }
-            }            
-
-            for(let pregunta of preguntas){
-                if(pregunta.children[1].children[0].value == 'true'){
-                    return false
-                }
-                preguntaId = pregunta.id
-                respuestaId = pregunta.children[1].children[0].value
-                feedbackRes = pregunta.children[2].children[1].value
-                respuestas.push({
-                    "preguntaId": preguntaId,
-                    "respuestaId": respuestaId,
-                    "feedback": feedbackRes,
-                })
-                
-                
-            }
-            
-            if(!autoEval && (feedbackFecha != null)){
-                //json.feedback = feedback.value
-                json.feedbackFecha = feedbackFecha.value
-            }
-            json.respuestas = respuestas
             const token = localStorage.getItem('token');
-            await fetch(process.env.REACT_APP_BASE_URL+'/enviar-evaluacion',
-                {
-                method: 'POST',
-                headers: { 
+            const response = await fetch(process.env.REACT_APP_BASE_URL+"/evaluacion-desempenio-edicion",{
+                headers: {
                     Authorization: token,
-                    Cuestionario: id,
-                    Usuario: usuario,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(json)
+                    Registro: registro
                 }
-            );
+            })
+            const jsonData = await response.json();
+            if (!response.ok) {
+                setErrorCarga(jsonData.error || 'No se pudo cargar la evaluación');
+                return;
+            }
+            const resp = {};
+            const obs = {};
+            jsonData.respuestas.forEach(r => {
+                resp[r.pregunta_id] = String(r.respuesta_id);
+                obs[r.pregunta_id] = r.feedback || '';
+            });
+            setPreguntas(jsonData.preguntas);
+            setAutoEval(jsonData.registro.autoevaluacion);
+            setUsuarioEvaluar(jsonData.registro.usuario_evaluar);
+            setFechaFin(jsonData.registro.fechaFin);
+            setFeedbackFecha(aFechaHoraLocal(jsonData.registro.fechaFeedback));
+            setRespuestas(resp);
+            setObservaciones(obs);
+        } catch (err) {
+            console.log(err.message)
+            setErrorCarga('No se pudo cargar la evaluación');
+        }
+    }
+
+    const cambiarRespuesta = (preguntaId, respuestaId) => {
+        setRespuestas(prev => ({ ...prev, [preguntaId]: respuestaId }));
+        setFaltantes(prev => prev.filter(p => p !== preguntaId));
+    }
+
+    const cambiarObservacion = (preguntaId, texto) => {
+        setObservaciones(prev => ({ ...prev, [preguntaId]: texto }));
+    }
+
+    const irAPregunta = (preguntaId) => {
+        const elemento = document.getElementById("pregunta-" + preguntaId);
+        if (elemento) elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    const mostrarErrores = (idsFaltantes, faltaFecha) => {
+        setFaltantes(idsFaltantes);
+        setErrorFecha(faltaFecha);
+        const partes = [];
+        if (idsFaltantes.length > 0) {
+            partes.push(idsFaltantes.length === 1
+                ? 'Falta cargar el nivel de 1 pregunta.'
+                : `Falta cargar el nivel de ${idsFaltantes.length} preguntas.`);
+        }
+        if (faltaFecha) {
+            partes.push('Falta definir la fecha de la reunión de feedback.');
+        }
+        setMensajeError(partes.join(' '));
+        if (idsFaltantes.length > 0) irAPregunta(idsFaltantes[0]);
+    }
+
+    const enviarFormulario = async () => {
+        const idsFaltantes = preguntas.filter(p => !respuestas[p.id]).map(p => p.id);
+        const faltaFecha = !autoEval && !feedbackFecha;
+        if (idsFaltantes.length > 0 || faltaFecha) {
+            mostrarErrores(idsFaltantes, faltaFecha);
+            return;
+        }
+
+        const json = {
+            'feedbackFecha': autoEval ? '' : feedbackFecha,
+            'respuestas': preguntas.map(p => ({
+                "preguntaId": p.id,
+                "respuestaId": respuestas[p.id],
+                "feedback": observaciones[p.id] || '',
+            }))
+        }
+
+        setEnviando(true);
+        setMensajeError('');
+        try {
+            const token = localStorage.getItem('token');
+            const headers = modoEdicion
+                ? { Authorization: token, Registro: registro, 'Content-Type': 'application/json' }
+                : { Authorization: token, Cuestionario: id, Usuario: usuario, 'Content-Type': 'application/json' };
+            const response = await fetch(process.env.REACT_APP_BASE_URL + (modoEdicion ? '/editar-evaluacion' : '/enviar-evaluacion'), {
+                method: modoEdicion ? 'PUT' : 'POST',
+                headers,
+                body: JSON.stringify(json)
+            });
+            if (!response.ok) {
+                let data = {};
+                try { data = await response.json(); } catch (e) {}
+                if (data.faltantes || data.faltaFechaFeedback) {
+                    mostrarErrores((data.faltantes || []).map(f => f.id), !!data.faltaFechaFeedback);
+                } else {
+                    setMensajeError(data.error || 'No se pudo guardar la evaluación. Intentá nuevamente.');
+                }
+                return;
+            }
+            setEnviada(true);
         } catch (err) {
             console.log(err)
+            setMensajeError('No se pudo guardar la evaluación. Intentá nuevamente.');
+        } finally {
+            setEnviando(false);
         }
-        document.getElementById("display-evaluacion").classList.remove('show')
-        document.getElementById("display-evaluacion").classList.add('hide')
-        document.getElementById("evaluacion-conf").classList.remove('hide')
-        document.getElementById("evaluacion-conf").classList.add('show')
     }
 
     useEffect(() => {
+        if (modoEdicion) {
+            getEvaluacionEdicion();
+            return;
+        }
         const token = localStorage.getItem('token');
         axios.get(process.env.REACT_APP_BASE_URL+"/validar-eval", {
         headers: {
@@ -112,43 +186,95 @@ function Evaluacion(){
             navigate('/')
         })
         getCuestionarios();
-      }, []);    
+      }, []);
 
-    
+    const cantRespondidas = preguntas.filter(p => respuestas[p.id]).length;
+    const porcentajeProgreso = preguntas.length > 0 ? (cantRespondidas / preguntas.length) * 100 : 0;
+
+    if (errorCarga) {
+        return(
+            <div className="container">
+                <div className="seccion">
+                    <i className="material-symbols-outlined seccion-icon">edit_square</i>
+                    <p className="seccion-titulo">EDITAR EVALUACION</p>
+                </div>
+                <div className="evaluacion-error evaluacion-error-carga">
+                    <i className="material-symbols-outlined">error</i>
+                    <p>{errorCarga}</p>
+                </div>
+            </div>
+        );
+    }
+
     return(
     <div className="container">
         <div className="seccion">
             <i className="material-symbols-outlined seccion-icon">edit_square</i>
-            <p className="seccion-titulo">EVALUACION, A EVALUAR: {usuario}</p>
+            <p className="seccion-titulo">
+                {modoEdicion ? "EDITAR EVALUACION, EVALUADO: " : "EVALUACION, A EVALUAR: "}{usuarioEvaluar}
+                {modoEdicion && fechaFin
+                    ? " (editable hasta el " + new Date(String(fechaFin).substring(0, 10)).toLocaleDateString('es-ES', {timeZone: 'UTC'}) + ")"
+                    : ""}
+            </p>
         </div>
-        <div className="display-evaluacion show" id='display-evaluacion'>
+        <div className={enviada ? "display-evaluacion hide" : "display-evaluacion show"} id='display-evaluacion'>
             <div className="formulario">
                 <div className="formulario-lateral"></div>
                 <div className="formulario-container">
                     <div className="progress-bar">
-                        <div className="progress" id='progress'></div>
+                        <div className="progress" id='progress' style={{ width: porcentajeProgreso + "%" }}></div>
                     </div>
-                    {cuestionarios.map(cue => (
-                        <div className="evaluacion">
-                            {
-                                cue.preguntas.map(pre => (
-                                    <Pregunta value={pre} onSeleccionarPregunta={mostrarPregunta} autoEval={autoEval}/>
-                                ))
-                            }
-                            
-                        </div>
-                    ))}
+                    <div className="evaluacion">
+                        {
+                            preguntas.map(pre => (
+                                <Pregunta
+                                    key={pre.id}
+                                    value={pre}
+                                    respuestaId={respuestas[pre.id]}
+                                    feedback={observaciones[pre.id]}
+                                    error={faltantes.includes(pre.id)}
+                                    onSeleccionarPregunta={mostrarPregunta}
+                                    onCambiarRespuesta={cambiarRespuesta}
+                                    onCambiarFeedback={cambiarObservacion}
+                                />
+                            ))
+                        }
+                    </div>
                     {
                         !autoEval
-                        ?<div className="feedback">
+                        ?<div className={errorFecha ? "feedback feedback-error" : "feedback"}>
                             <div className="feedback-titulo">Definir reunion de feedback</div>
-                            {/* <textarea className="feedback-texto" id="feedback-texto"/> */}
-                            <input type="datetime-local" className="feedback-fecha" id="feedback-fecha"/>
+                            <input
+                                type="datetime-local"
+                                className="feedback-fecha"
+                                id="feedback-fecha"
+                                value={feedbackFecha}
+                                onChange={(e) => { setFeedbackFecha(e.target.value); if (e.target.value) setErrorFecha(false); }}
+                            />
                         </div>
                         :<></>
                     }
+                    {
+                        mensajeError
+                        ? <div className="evaluacion-error" role="alert">
+                            <i className="material-symbols-outlined">error</i>
+                            <div>
+                                <p>{mensajeError}</p>
+                                {faltantes.length > 0
+                                    ? <ul className="evaluacion-error-lista">
+                                        {preguntas.filter(p => faltantes.includes(p.id)).map(p => (
+                                            <li key={p.id} onClick={() => irAPregunta(p.id)}>{p.pregunta}</li>
+                                        ))}
+                                    </ul>
+                                    : null}
+                            </div>
+                        </div>
+                        : null
+                    }
                     <div>
-                        <button className="boton-enviar" onClick={enviarFormulario}>ENVIAR</button>
+                        <button className="boton-enviar" onClick={enviarFormulario} disabled={enviando}>
+                            {enviando ? "GUARDANDO..." : (modoEdicion ? "GUARDAR CAMBIOS" : "ENVIAR")}
+                        </button>
                     </div>
                 </div>
             </div>
@@ -162,7 +288,7 @@ function Evaluacion(){
                     <div className="eval-detalle-niveles">
                     {
                         (info.niveles || []).map(nivel => (
-                        <div className="eval-detalle-nivel">
+                        <div className="eval-detalle-nivel" key={nivel.id}>
                             <div className="eval-detalle-nivel-titulo">{nivel.respuesta}</div>
                             <div className="eval-detalle-nivel-contenido" dangerouslySetInnerHTML={{
                                 __html:nivel.detalle?nivel.detalle.replace(/\*(.*?)\*/g, '<strong>$1</strong>'):""
@@ -173,18 +299,20 @@ function Evaluacion(){
                     </div>
             </div>
         </div>
-        <div className="evaluacion-conf hide" id='evaluacion-conf'>
-            <p className="evaluacion-texto">EVALUACION ENVIADA, GRACIAS!</p>
+        <div className={enviada ? "evaluacion-conf show" : "evaluacion-conf hide"} id='evaluacion-conf'>
+            <p className="evaluacion-texto">{modoEdicion ? "EVALUACION ACTUALIZADA" : "EVALUACION ENVIADA, GRACIAS!"}</p>
             <div className="check">
                 <svg xmlns="http://www.w3.org/2000/svg" className="svg-success" viewBox="0 0 24 24">
-                    <g stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10">
+                    <g strokeLinecap="round" strokeLinejoin="round" strokeMiterlimit="10">
                     <circle className="success-circle-outline" cx="12" cy="12" r="11.5"/>
                     <circle className="success-circle-fill" cx="12" cy="12" r="11.5"/>
                     <polyline className="success-tick" points="17,8.5 9.5,15.5 7,13"/>
                     </g>
                 </svg>
             </div>
-            <a href='/evaluaciones-desempenio' className="boton-inicio">VOLVER A LAS EVALUACIONES</a>   
+            {modoEdicion
+                ? <a href={'/respuestas-evaluacion-desempenio/' + registro} className="boton-inicio">VOLVER A LA EVALUACION</a>
+                : <a href='/evaluaciones-desempenio' className="boton-inicio">VOLVER A LAS EVALUACIONES</a>}
         </div>
     </div>
     );
