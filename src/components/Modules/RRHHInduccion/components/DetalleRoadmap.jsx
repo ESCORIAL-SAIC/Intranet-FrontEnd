@@ -21,7 +21,9 @@ function DetalleRoadmap({ roadmap, guardando, onToggleItem, onToggleEvaluacion, 
                     <div className="ri-detalle-eyebrow">Roadmap de inducción · {tipo}</div>
                     <div className="ri-detalle-titulo">{fmt(roadmap.nombre_snapshot)}</div>
                     <div className="ri-detalle-sub">
-                        Legajo {fmt(roadmap.legajo_snapshot)} · {fmt(roadmap.puesto_snapshot)}
+                        {roadmap.empleado_id
+                            ? <>Legajo {fmt(roadmap.legajo_snapshot)} · {fmt(roadmap.puesto_snapshot)}</>
+                            : <>Provisorio, sin empleado asignado{roadmap.puesto_snapshot ? ` · ${roadmap.puesto_snapshot}` : ''}</>}
                     </div>
                 </div>
                 <div className="ri-detalle-acciones">
@@ -83,7 +85,11 @@ function DetalleRoadmap({ roadmap, guardando, onToggleItem, onToggleEvaluacion, 
                     </div>
                 )}
                 {borrador && (
-                    <div className="ri-alerta">El roadmap está en borrador: publicalo para que el colaborador lo vea y poder registrar inducciones completadas.</div>
+                    <div className="ri-alerta">
+                        {roadmap.empleado_id
+                            ? 'El roadmap está en borrador: publicalo para que el colaborador lo vea y poder registrar inducciones completadas.'
+                            : 'Roadmap provisorio: la persona todavía no está cargada en el sistema. Cuando esté dada de alta, entrá a Editar, asignale el empleado y publicalo.'}
+                    </div>
                 )}
                 <RoadmapTimeline
                     items={roadmap.items}

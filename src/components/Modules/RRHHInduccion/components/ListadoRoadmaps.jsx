@@ -162,7 +162,11 @@ function ListadoRoadmaps({ roadmaps, cargando, onVer, onNuevo }) {
                                 <tr key={r.id} className="ri-tabla-fila" onClick={() => onVer(r.id)}>
                                     <td>
                                         <div className="ri-pendiente">{fmt(r.nombre_snapshot)}</div>
-                                        <div className="ri-tabla-sub">{fmt(r.puesto_snapshot)} · Legajo {fmt(r.legajo_snapshot)}</div>
+                                        <div className="ri-tabla-sub">
+                                            {r.empleado_id
+                                                ? <>{fmt(r.puesto_snapshot)} · Legajo {fmt(r.legajo_snapshot)}</>
+                                                : <span className="ri-chip item-pendiente">Provisorio · sin empleado asignado</span>}
+                                        </div>
                                     </td>
                                     <td><span className={`ri-chip tipo-${r.tipo}`}>{labelTipo(r.tipo)}</span></td>
                                     <td>{fmtFecha(r.fecha_ingreso)}</td>

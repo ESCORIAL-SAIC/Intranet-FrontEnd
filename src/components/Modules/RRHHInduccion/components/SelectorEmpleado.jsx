@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 
 // Buscador de empleados activos (tabla empleado) con autocompletado. Solo permite elegir un
 // empleado de la lista; el valor seleccionado es el nombre (value / onChange(nombre)).
-function SelectorEmpleado({ value, onChange, placeholder = 'Buscar empleado...' }) {
+// Con onSeleccionar recibe además el empleado completo ({ id, nombre, legajo, puesto, sector }).
+function SelectorEmpleado({ value, onChange, onSeleccionar, placeholder = 'Buscar empleado...' }) {
     const baseURL = process.env.REACT_APP_BASE_URL;
     const token = localStorage.getItem('token');
 
@@ -39,7 +40,8 @@ function SelectorEmpleado({ value, onChange, placeholder = 'Buscar empleado...' 
     }, [texto]);
 
     const seleccionar = (empleado) => {
-        onChange(empleado.nombre);
+        if (onSeleccionar) onSeleccionar(empleado);
+        else onChange(empleado.nombre);
         setTexto('');
         setResultados([]);
         setAbierto(false);
