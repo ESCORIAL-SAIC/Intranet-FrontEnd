@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { useState } from 'react';
 import { TIPOS_INDUCCION, PLANTAS, ENCUESTA_1MES_URL } from '../constants';
 import { calcularProgreso, sumarDias, fmtFecha } from '../utils';
@@ -5,6 +6,7 @@ import InduccionConfig from './InduccionConfig';
 import InfoUtil from './InfoUtil';
 import ProgresoInduccion from './ProgresoInduccion';
 import RoadmapTimeline from './RoadmapTimeline';
+import SelectorEmpleado from './SelectorEmpleado';
 
 let contadorClaves = 0;
 const nuevaClave = () => `nuevo-${++contadorClaves}`;
@@ -68,6 +70,42 @@ function FormRoadmap({ empleado, roadmap, catalogo, guardando, teamsHabilitado, 
     const yaPublicado = roadmap && roadmap.estado !== 'borrador';
     const setDato = (campo) => (e) => setDatos({ ...datos, [campo]: e.target.value });
 
+    // Provisorio: la persona todavía no está en la tabla empleado. Se edita el nombre a mano y
+    // solo se puede guardar como borrador hasta asignarle un empleado.
+    const provisorio = roadmap ? !roadmap.empleado_id : !empleado.id;
+    const [empleadoAsignado, setEmpleadoAsignado] = useState(null);
+    const [errorAsignacion, setErrorAsignacion] = useState(null);
+    const sinEmpleado = provisorio && !empleadoAsignado;
+
+    const asignarEmpleado = async (seleccionado) => {
+        setErrorAsignacion(null);
+        try {
+            const response = await axios.get(`${process.env.REACT_APP_BASE_URL}/induccion/empleados/${seleccionado.id}/datos`,
+                { headers: { Authorization: localStorage.getItem('token') } });
+            const e = response.data.empleado;
+            setEmpleadoAsignado(e);
+            // Toma los datos del empleado; los que RRHH ya completó a mano se conservan.
+            setDatos({
+                ...datos,
+                nombre: e.nombre,
+                legajo: e.legajo,
+                puesto: e.puesto,
+                sector: datos.sector || e.sector || '',
+                fecha_ingreso: datos.fecha_ingreso || e.fecha_ingreso || '',
+                jefe_directo: datos.jefe_directo || e.jefe_directo || '',
+            });
+        } catch (err) {
+            console.log(err);
+            setErrorAsignacion('No se pudieron obtener los datos del empleado');
+        }
+    };
+
+    const quitarAsignacion = () => {
+        setEmpleadoAsignado(null);
+        setDatos({ ...datos, nombre: roadmap ? roadmap.nombre_snapshot : empleado.nombre, legajo: '',
+                   puesto: roadmap ? (roadmap.puesto_snapshot || '') : '' });
+    };
+
     const cambiarTipo = (nuevoTipo) => {
         setTipo(nuevoTipo);
         // Al volver a Estándar se quitan las inducciones específicas del catálogo.
@@ -105,7 +143,9 @@ function FormRoadmap({ empleado, roadmap, catalogo, guardando, teamsHabilitado, 
 
     const guardar = (estado) => {
         const payload = {
-            empleado_id: roadmap ? roadmap.empleado_id : empleado.id,
+            empleado_id: empleadoAsignado ? empleadoAsignado.id : (roadmap ? roadmap.empleado_id : empleado.id),
+            nombre_provisorio: sinEmpleado ? datos.nombre : undefined,
+            puesto_provisorio: sinEmpleado ? datos.puesto : undefined,
             tipo,
             sector: datos.sector,
             planta: datos.planta,
@@ -132,18 +172,45 @@ function FormRoadmap({ empleado, roadmap, catalogo, guardando, teamsHabilitado, 
 
             <section className="ri-card">
                 <div className="ri-card-titulo">1. Datos del colaborador</div>
+                {provisorio && (
+                    <div className="ri-provisorio">
+                        {empleadoAsignado ? (
+                            <>
+                                <div className="ri-provisorio-texto">
+                                    <strong>Empleado asignado.</strong> Al guardar, el roadmap queda vinculado a este empleado y ya se puede publicar.
+                                </div>
+                                <button type="button" className="ri-boton" onClick={quitarAsignacion}>Quitar asignación</button>
+                            </>
+                        ) : (
+                            <>
+                                <div className="ri-provisorio-texto">
+                                    <strong>Roadmap provisorio:</strong> la persona todavía no está cargada en el sistema. Se puede guardar
+                                    como borrador (y reservar salas); para publicarlo, asignale el empleado cuando esté dado de alta.
+                                </div>
+                                <div className="ri-provisorio-asignar">
+                                    <label className="ri-label">Asignar empleado</label>
+                                    <SelectorEmpleado value="" onChange={() => {}} onSeleccionar={asignarEmpleado}
+                                                      placeholder="Buscar por nombre o legajo..." />
+                                    {errorAsignacion && <div className="ri-nota ri-texto-alerta">{errorAsignacion}</div>}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                )}
                 <div className="ri-grid">
                     <div>
                         <label className="ri-label">Nombre y apellido</label>
-                        <input className="ri-input" value={datos.nombre || ''} readOnly />
+                        <input className="ri-input" value={datos.nombre || ''} readOnly={!sinEmpleado}
+                               placeholder="Nombre y apellido" onChange={setDato('nombre')} />
                     </div>
                     <div>
                         <label className="ri-label">Legajo</label>
-                        <input className="ri-input" value={datos.legajo || ''} readOnly />
+                        <input className="ri-input" value={sinEmpleado ? 'Sin legajo (provisorio)' : (datos.legajo || '')} readOnly />
                     </div>
                     <div>
                         <label className="ri-label">Puesto</label>
-                        <input className="ri-input" value={datos.puesto || ''} readOnly />
+                        <input className="ri-input" value={datos.puesto || ''} readOnly={!sinEmpleado}
+                               placeholder={sinEmpleado ? 'Completar' : ''} onChange={setDato('puesto')} />
                     </div>
                     <div>
                         <label className="ri-label">Sector</label>
@@ -240,7 +307,7 @@ function FormRoadmap({ empleado, roadmap, catalogo, guardando, teamsHabilitado, 
                 <div className="ri-info">
                     Podés modificar el orden, fecha, horario, ubicación y facilitador. También podés quitar inducciones o agregar otras según corresponda.
                     {teamsHabilitado && (
-                        <> Al publicar, cada inducción agenda una reunión de Teams para RRHH (el colaborador no se invita).
+                        <> Al guardar (también como borrador), cada inducción con fecha y horario agenda una reunión de Teams para RRHH (el colaborador no se invita).
                         Si elegís una sala libre se reserva; si se ocupa antes de guardar, la reunión queda solo por Teams.</>
                     )}
                 </div>
@@ -281,15 +348,20 @@ function FormRoadmap({ empleado, roadmap, catalogo, guardando, teamsHabilitado, 
                 {faltanFechas && (
                     <div className="ri-alerta">Para publicar, todas las inducciones deben tener fecha y horario.</div>
                 )}
+                {sinEmpleado && (
+                    <div className="ri-alerta">Para publicar, asigná un empleado cargado en el sistema (sección 1).</div>
+                )}
 
                 <div className="ri-acciones">
                     <button type="button" className="ri-boton" disabled={guardando} onClick={onCancelar}>Cancelar</button>
                     {!yaPublicado && (
-                        <button type="button" className="ri-boton" disabled={guardando || items.length === 0} onClick={() => guardar('borrador')}>
+                        <button type="button" className="ri-boton" disabled={guardando || items.length === 0 || (sinEmpleado && !(datos.nombre || '').trim())}
+                                onClick={() => guardar('borrador')}>
                             Guardar borrador
                         </button>
                     )}
-                    <button type="button" className="ri-boton-primario" disabled={guardando || items.length === 0 || faltanFechas} onClick={() => guardar('publicado')}>
+                    <button type="button" className="ri-boton-primario" disabled={guardando || items.length === 0 || faltanFechas || sinEmpleado}
+                            onClick={() => guardar('publicado')}>
                         {yaPublicado ? 'Guardar cambios' : 'Publicar checklist'}
                     </button>
                 </div>

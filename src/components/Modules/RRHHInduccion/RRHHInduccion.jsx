@@ -126,6 +126,13 @@ function RRHHInduccion() {
         }
     };
 
+    // Persona que todavía no está en la tabla empleado: roadmap provisorio (solo borrador).
+    const crearProvisorio = (nombre) => {
+        setEmpleadoSeleccionado({ id: null, nombre, legajo: '', puesto: '', sector: '', fecha_ingreso: '', jefe_directo: '' });
+        setRoadmap(null);
+        setVista('form');
+    };
+
     const verRoadmap = async (id) => {
         try {
             const response = await axios.get(`${baseURL}/induccion/roadmaps/${id}`, axiosConfig);
@@ -150,7 +157,7 @@ function RRHHInduccion() {
             } else {
                 avisar('exito', payload.estado === 'publicado'
                     ? `Checklist publicado. El recorrido ya puede ser consultado por el colaborador desde su Perfil.${teamsHabilitado ? ' Las reuniones de Teams quedaron agendadas para RRHH.' : ''}`
-                    : 'Checklist guardado como borrador.');
+                    : `Checklist guardado como borrador.${teamsHabilitado && response.data.roadmap.items.some(i => i.teams_event_id) ? ' Las reuniones de Teams quedaron agendadas para RRHH.' : ''}`);
             }
         } catch (err) {
             console.log(err);
@@ -217,9 +224,10 @@ function RRHHInduccion() {
         switch (vista) {
             case 'seleccion':
                 return <SeleccionEmpleado empleados={empleados} dias={dias} cargando={cargando}
-                                          onCambiarDias={cambiarDias} onSeleccionar={seleccionarEmpleado} onVerRoadmap={verRoadmap} />;
+                                          onCambiarDias={cambiarDias} onSeleccionar={seleccionarEmpleado} onVerRoadmap={verRoadmap}
+                                          onCrearProvisorio={crearProvisorio} />;
             case 'form':
-                return <FormRoadmap key={roadmap ? roadmap.id : empleadoSeleccionado.id}
+                return <FormRoadmap key={roadmap ? roadmap.id : (empleadoSeleccionado.id || 'provisorio')}
                                     empleado={empleadoSeleccionado} roadmap={roadmap} catalogo={catalogo} guardando={guardando}
                                     teamsHabilitado={teamsHabilitado}
                                     onGuardar={guardarRoadmap}

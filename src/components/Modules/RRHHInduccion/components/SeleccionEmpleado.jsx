@@ -3,8 +3,14 @@ import { OPCIONES_DIAS_NUEVOS } from '../constants';
 import { fmt, fmtFecha } from '../utils';
 
 // Paso previo a crear un roadmap: listado de colaboradores con ingreso reciente.
-function SeleccionEmpleado({ empleados, dias, cargando, onCambiarDias, onSeleccionar, onVerRoadmap }) {
+function SeleccionEmpleado({ empleados, dias, cargando, onCambiarDias, onSeleccionar, onVerRoadmap, onCrearProvisorio }) {
     const [busqueda, setBusqueda] = useState('');
+    const [nombreProvisorio, setNombreProvisorio] = useState('');
+
+    const crearProvisorio = () => {
+        const nombre = nombreProvisorio.trim();
+        if (nombre) onCrearProvisorio(nombre);
+    };
 
     const filtro = busqueda.trim().toLowerCase();
     const filtrados = empleados.filter(e =>
@@ -30,6 +36,22 @@ function SeleccionEmpleado({ empleados, dias, cargando, onCambiarDias, onSelecci
                 </div>
                 <div className="ri-info">
                     Se listan los colaboradores activos dados de alta con fecha de ingreso dentro del período seleccionado.
+                </div>
+            </div>
+
+            <div className="ri-card">
+                <div className="ri-card-titulo">¿Todavía no está cargado en el sistema?</div>
+                <div className="ri-agregar-fila">
+                    <input className="ri-input" placeholder="Nombre y apellido de la persona a inducir" value={nombreProvisorio}
+                           onChange={(e) => setNombreProvisorio(e.target.value)}
+                           onKeyDown={(e) => { if (e.key === 'Enter') crearProvisorio(); }} />
+                    <button type="button" className="ri-boton-primario" disabled={!nombreProvisorio.trim()} onClick={crearProvisorio}>
+                        Crear roadmap provisorio
+                    </button>
+                </div>
+                <div className="ri-info">
+                    El roadmap queda en borrador (ya se pueden reservar salas y reuniones de Teams) y se publica
+                    cuando le asignes el empleado, una vez que esté dado de alta.
                 </div>
             </div>
 
