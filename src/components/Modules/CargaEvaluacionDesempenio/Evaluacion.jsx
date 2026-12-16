@@ -31,6 +31,8 @@ function Evaluacion(){
     const [observaciones, setObservaciones] = useState({}) // { [preguntaId]: texto }
     const [feedbackFecha, setFeedbackFecha] = useState('')
     const [faltantes, setFaltantes] = useState([])         // ids de preguntas sin nivel
+    const [obsLargas, setObsLargas] = useState([])         // ids de preguntas con observación demasiado larga
+    const [largoMaximo, setLargoMaximo] = useState(null)   // largo máximo de cada observación (null = sin límite)
     const [errorFecha, setErrorFecha] = useState(false)
     const [mensajeError, setMensajeError] = useState('')
     const [errorCarga, setErrorCarga] = useState('')
@@ -54,6 +56,7 @@ function Evaluacion(){
             const jsonData = await response.json();
             setPreguntas(jsonData[0] ? jsonData[0].preguntas : []);
             setAutoEval(jsonData[0] ? jsonData[0].autoevaluacion : false);
+            setLargoMaximo(jsonData[0] ? (jsonData[0].largoMaximoObservacion || null) : null);
         } catch (err) {
             console.log(err.message)
         }
@@ -86,6 +89,7 @@ function Evaluacion(){
             setFeedbackFecha(aFechaHoraLocal(jsonData.registro.fechaFeedback));
             setRespuestas(resp);
             setObservaciones(obs);
+            setLargoMaximo(jsonData.largoMaximoObservacion || null);
         } catch (err) {
             console.log(err.message)
             setErrorCarga('No se pudo cargar la evaluación');
@@ -99,6 +103,9 @@ function Evaluacion(){
 
     const cambiarObservacion = (preguntaId, texto) => {
         setObservaciones(prev => ({ ...prev, [preguntaId]: texto }));
+        if (!largoMaximo || texto.length <= largoMaximo) {
+            setObsLargas(prev => prev.filter(p => p !== preguntaId));
+        }
     }
 
     const irAPregunta = (preguntaId) => {
@@ -106,9 +113,10 @@ function Evaluacion(){
         if (elemento) elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    const mostrarErrores = (idsFaltantes, faltaFecha) => {
+    const mostrarErrores = (idsFaltantes, faltaFecha, idsLargas = [], maximo = largoMaximo) => {
         setFaltantes(idsFaltantes);
         setErrorFecha(faltaFecha);
+        setObsLargas(idsLargas);
         const partes = [];
         if (idsFaltantes.length > 0) {
             partes.push(idsFaltantes.length === 1
@@ -118,15 +126,24 @@ function Evaluacion(){
         if (faltaFecha) {
             partes.push('Falta definir la fecha de la reunión de feedback.');
         }
+        if (idsLargas.length > 0) {
+            partes.push(idsLargas.length === 1
+                ? `Hay 1 observación que supera el máximo de ${maximo} caracteres.`
+                : `Hay ${idsLargas.length} observaciones que superan el máximo de ${maximo} caracteres.`);
+        }
         setMensajeError(partes.join(' '));
-        if (idsFaltantes.length > 0) irAPregunta(idsFaltantes[0]);
+        const primera = idsFaltantes[0] || idsLargas[0];
+        if (primera) irAPregunta(primera);
     }
 
     const enviarFormulario = async () => {
         const idsFaltantes = preguntas.filter(p => !respuestas[p.id]).map(p => p.id);
         const faltaFecha = !autoEval && !feedbackFecha;
-        if (idsFaltantes.length > 0 || faltaFecha) {
-            mostrarErrores(idsFaltantes, faltaFecha);
+        const idsLargas = largoMaximo
+            ? preguntas.filter(p => (observaciones[p.id] || '').length > largoMaximo).map(p => p.id)
+            : [];
+        if (idsFaltantes.length > 0 || faltaFecha || idsLargas.length > 0) {
+            mostrarErrores(idsFaltantes, faltaFecha, idsLargas);
             return;
         }
 
@@ -154,8 +171,14 @@ function Evaluacion(){
             if (!response.ok) {
                 let data = {};
                 try { data = await response.json(); } catch (e) {}
-                if (data.faltantes || data.faltaFechaFeedback) {
-                    mostrarErrores((data.faltantes || []).map(f => f.id), !!data.faltaFechaFeedback);
+                if (data.largoMaximo) setLargoMaximo(data.largoMaximo);
+                if (data.faltantes || data.faltaFechaFeedback || data.observacionesLargas) {
+                    mostrarErrores(
+                        (data.faltantes || []).map(f => f.id),
+                        !!data.faltaFechaFeedback,
+                        (data.observacionesLargas || []).map(f => f.id),
+                        data.largoMaximo || largoMaximo
+                    );
                 } else {
                     setMensajeError(data.error || 'No se pudo guardar la evaluación. Intentá nuevamente.');
                 }
@@ -233,6 +256,8 @@ function Evaluacion(){
                                     respuestaId={respuestas[pre.id]}
                                     feedback={observaciones[pre.id]}
                                     error={faltantes.includes(pre.id)}
+                                    errorObservacion={obsLargas.includes(pre.id)}
+                                    largoMaximo={largoMaximo}
                                     onSeleccionarPregunta={mostrarPregunta}
                                     onCambiarRespuesta={cambiarRespuesta}
                                     onCambiarFeedback={cambiarObservacion}
@@ -260,9 +285,9 @@ function Evaluacion(){
                             <i className="material-symbols-outlined">error</i>
                             <div>
                                 <p>{mensajeError}</p>
-                                {faltantes.length > 0
+                                {faltantes.length > 0 || obsLargas.length > 0
                                     ? <ul className="evaluacion-error-lista">
-                                        {preguntas.filter(p => faltantes.includes(p.id)).map(p => (
+                                        {preguntas.filter(p => faltantes.includes(p.id) || obsLargas.includes(p.id)).map(p => (
                                             <li key={p.id} onClick={() => irAPregunta(p.id)}>{p.pregunta}</li>
                                         ))}
                                     </ul>

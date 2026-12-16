@@ -1,6 +1,7 @@
-function Pregunta({value, respuestaId, feedback, error, onSeleccionarPregunta, onCambiarRespuesta, onCambiarFeedback}){
+function Pregunta({value, respuestaId, feedback, error, errorObservacion, largoMaximo, onSeleccionarPregunta, onCambiarRespuesta, onCambiarFeedback}){
 
     const completa = !!respuestaId
+    const obsLarga = errorObservacion || (!!largoMaximo && (feedback || '').length > largoMaximo)
 
     const handleRespuesta = () =>{
         onSeleccionarPregunta({
@@ -11,7 +12,7 @@ function Pregunta({value, respuestaId, feedback, error, onSeleccionarPregunta, o
     }
 
     return(
-        <div className={error ? "pregunta pregunta-error" : "pregunta"} id={"pregunta-" + value.id}>
+        <div className={error || errorObservacion ? "pregunta pregunta-error" : "pregunta"} id={"pregunta-" + value.id}>
             <div className='pregunta-container'>
                 <div className='pregunta-completa'><i className={
                     completa
@@ -39,10 +40,15 @@ function Pregunta({value, respuestaId, feedback, error, onSeleccionarPregunta, o
             <div className='feedback-pregunta'>
                 <div className="feedback-pregunta-titulo">Observaciones: </div>
                 <textarea
-                    className="feedback-pregunta-texto"
+                    className={obsLarga ? "feedback-pregunta-texto feedback-pregunta-texto-error" : "feedback-pregunta-texto"}
                     value={feedback || ''}
                     onChange={(e) => onCambiarFeedback(value.id, e.target.value)}
                 />
+                {largoMaximo
+                    ? <p className={obsLarga ? "feedback-pregunta-contador pregunta-error-texto" : "feedback-pregunta-contador"}>
+                        {(feedback || '').length} / {largoMaximo} caracteres
+                    </p>
+                    : null}
             </div>
         </div>
     );
