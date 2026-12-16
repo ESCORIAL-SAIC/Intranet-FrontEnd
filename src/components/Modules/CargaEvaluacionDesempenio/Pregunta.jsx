@@ -1,64 +1,49 @@
-import { useState } from 'react';
+function Pregunta({value, respuestaId, feedback, error, onSeleccionarPregunta, onCambiarRespuesta, onCambiarFeedback}){
 
+    const completa = !!respuestaId
 
-function Pregunta({value, onSeleccionarPregunta, autoEval}){
-
-    const [completa, setCompleta] = useState(false)
-
-
-    const handleRespuesta = (event) =>{
-        let resp = {
-            "niveles": value.respuestas
-        };
-        //console.log(value)
-        resp["pregunta"] = value.pregunta;
-        resp["detalle"] = value.detalle;
-        onSeleccionarPregunta(resp);
+    const handleRespuesta = () =>{
+        onSeleccionarPregunta({
+            "niveles": value.respuestas,
+            "pregunta": value.pregunta,
+            "detalle": value.detalle
+        });
     }
 
-    const updateProgressBar = () => {
-        const progress = document.getElementById('progress')
-        const preguntas = document.getElementsByClassName("pregunta")
-        let cantPreguntas = preguntas.length
-        let cantRespuestas = 0
-        let porcentajeProgreso = 0
-
-        setCompleta(true)
-
-        for(let pregunta of preguntas){
-            if(pregunta.children[1].children[0].value != 'true'){
-                cantRespuestas += 1
-            }
-        }
-        porcentajeProgreso = (cantRespuestas / cantPreguntas) * 100
-        progress.style.width = porcentajeProgreso + "%"
-
-    }    
-
     return(
-        <div className="pregunta" id={value.id}>
+        <div className={error ? "pregunta pregunta-error" : "pregunta"} id={"pregunta-" + value.id}>
             <div className='pregunta-container'>
                 <div className='pregunta-completa'><i className={
-                    completa 
+                    completa
                     ? "material-symbols-outlined pregunta-check show"
                     : "material-symbols-outlined pregunta-check hide"
                 }>check</i></div>
                 <p className='pregunta-texto'>{value.pregunta}</p>
             </div>
             <div className="seleccionador">
-                <select id='select-res' onClick={(e) => {handleRespuesta(e);}} onChange={() => {updateProgressBar();}}>
-                <option disabled selected value id='null-option'>SELECCIONE UNA RESPUESTA</option>
+                <select
+                    value={respuestaId || ''}
+                    onClick={handleRespuesta}
+                    onFocus={handleRespuesta}
+                    onChange={(e) => onCambiarRespuesta(value.id, e.target.value)}
+                >
+                <option disabled value=''>SELECCIONE UNA RESPUESTA</option>
                 {
                     value.respuestas.map(res => (
-                        <option value={res.id}>{res.respuesta}</option>
+                        <option key={res.id} value={res.id}>{res.respuesta}</option>
                     ))
                 }
                 </select>
-            </div>      
+                {error ? <p className='pregunta-error-texto'>Seleccioná un nivel para esta pregunta</p> : null}
+            </div>
             <div className='feedback-pregunta'>
                 <div className="feedback-pregunta-titulo">Observaciones: </div>
-                <textarea className="feedback-pregunta-texto" id="feedback-pregunta-texto"/>
-            </div>            
+                <textarea
+                    className="feedback-pregunta-texto"
+                    value={feedback || ''}
+                    onChange={(e) => onCambiarFeedback(value.id, e.target.value)}
+                />
+            </div>
         </div>
     );
 }

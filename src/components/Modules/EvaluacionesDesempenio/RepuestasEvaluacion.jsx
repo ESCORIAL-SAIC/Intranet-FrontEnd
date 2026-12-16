@@ -15,6 +15,24 @@ function RespuestasEvaluacion(){
     const [feedback, setFeedback] = useState('')
     const [fechaFeed, setFechaFeed] = useState('')
     const [autoEval, setAutoEval] = useState(false)
+    const [permisoEdicion, setPermisoEdicion] = useState({ puedeEditar: false, fechaFin: null })
+
+    const getPermisoEdicion = async () => {
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(process.env.REACT_APP_BASE_URL+"/evaluacion-desempenio-permisos",{
+                headers: {
+                    Authorization: token,
+                    Registro: id
+                }
+            })
+            if (response.ok) {
+                setPermisoEdicion(await response.json());
+            }
+        } catch (err) {
+            console.log(err.message)
+        }
+    }
 
     const enviarFeedback = async () => {
         let json = {
@@ -78,6 +96,7 @@ function RespuestasEvaluacion(){
         })
 
         getRepuestas();
+        getPermisoEdicion();
     }, [true]);
 
     return(
@@ -109,6 +128,19 @@ function RespuestasEvaluacion(){
                             <p className='ev-titulo'>Reunion Feedback fecha: </p>
                             <p className='ev-fecha-feedback'>{(fechaFeed != null) ?new Date(fechaFeed.substring(0, 10)).toLocaleDateString('es-ES', {timeZone: 'UTC'}) + " " + fechaFeed.substring(11, 16) :null}</p>
                             <p className='ev-tipo'>{tipo}</p>
+                            {
+                                permisoEdicion.puedeEditar
+                                ? <a href={'/editar-evaluacion-desempenio/' + id} className='ev-editar-evaluacion'>
+                                    <i className="material-symbols-outlined">edit</i>
+                                    <span>
+                                        Editar evaluación
+                                        {permisoEdicion.fechaFin
+                                            ? " (hasta el " + new Date(String(permisoEdicion.fechaFin).substring(0, 10)).toLocaleDateString('es-ES', {timeZone: 'UTC'}) + ")"
+                                            : ""}
+                                    </span>
+                                </a>
+                                : <></>
+                            }
                             {
                                 !autoEval
                                 ?<a href='http://intranet.escorialsa.com.ar:4444/SGC/03- RRHH/FORMULARIOS/Editables/FR-RHS-01 Rev.00 CL de feedback, observables y recomendaciones.docx' className='ev-descargable-formulario'>
